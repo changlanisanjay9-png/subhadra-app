@@ -22,6 +22,7 @@ const MAPPING = {
   'cube.box.fill': 'inventory',
   'cart.fill': 'shopping-cart',
   'person.2.fill': 'people',
+  'banknote.fill': 'payments',
 } as IconMapping;
 
 /**

@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList,
-  StyleSheet, Alert,
+  StyleSheet, Alert, Share,
 } from 'react-native';
 import { supabase } from '../lib/supabase';
 
 const PAYMENT_MODES = ['cash', 'upi', 'card'];
+const SHOP_NAME = 'Subhadra Family Fashion';
+const SHOP_LOCATION = 'Janiguda, Semliguda, Koraput, Odisha';
 
 export default function NewSaleScreen() {
   const [products, setProducts] = useState([]);
@@ -15,6 +17,7 @@ export default function NewSaleScreen() {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [loading, setLoading] = useState(false);
+  const [lastReceipt, setLastReceipt] = useState(null);
 
   const fetchProducts = async () => {
     const { data, error } = await supabase.from('products').select('*').gt('stock_qty', 0);
@@ -24,6 +27,36 @@ export default function NewSaleScreen() {
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  const buildReceiptText = ({ product, qtyNum, paymentMode, customerName, total }) => {
+    const date = new Date().toLocaleString('en-IN', {
+      day: '2-digit', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    });
+    return (
+      `${SHOP_NAME}\n` +
+      `${SHOP_LOCATION}\n` +
+      `--------------------------\n` +
+      `Date: ${date}\n` +
+      (customerName ? `Customer: ${customerName}\n` : '') +
+      `--------------------------\n` +
+      `${product.name}\n` +
+      `Qty: ${qtyNum} x ₹${product.sell_price} = ₹${total}\n` +
+      `--------------------------\n` +
+      `Total: ₹${total}\n` +
+      `Payment: ${paymentMode.toUpperCase()}\n` +
+      `--------------------------\n` +
+      `Thank you for shopping with us!`
+    );
+  };
+
+  const shareReceipt = async (receiptText) => {
+    try {
+      await Share.share({ message: receiptText });
+    } catch (err) {
+      Alert.alert('Could not share', err.message);
+    }
+  };
 
   const handleRecordSale = async () => {
     if (!selectedProduct || !qty) {
@@ -89,7 +122,12 @@ export default function NewSaleScreen() {
     if (saleErr) {
       Alert.alert('Error', saleErr.message);
     } else {
-      Alert.alert('Sale recorded', `${qtyNum} x ${selectedProduct.name} — ₹${selectedProduct.sell_price * qtyNum}`);
+      const total = selectedProduct.sell_price * qtyNum;
+      const receiptText = buildReceiptText({
+        product: selectedProduct, qtyNum, paymentMode, customerName, total,
+      });
+      setLastReceipt(receiptText);
+      Alert.alert('Sale recorded', `${qtyNum} x ${selectedProduct.name} — ₹${total}`);
       setSelectedProduct(null); setQty('1'); setCustomerName(''); setCustomerPhone('');
       fetchProducts();
     }
@@ -142,6 +180,12 @@ export default function NewSaleScreen() {
       <TouchableOpacity style={styles.button} onPress={handleRecordSale} disabled={loading}>
         <Text style={styles.buttonText}>{loading ? 'Recording...' : 'Record Sale'}</Text>
       </TouchableOpacity>
+
+      {lastReceipt && (
+        <TouchableOpacity style={styles.receiptButton} onPress={() => shareReceipt(lastReceipt)}>
+          <Text style={styles.receiptButtonText}>📄 Share Last Receipt</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -173,4 +217,9 @@ const styles = StyleSheet.create({
     alignItems: 'center', marginTop: 8,
   },
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  receiptButton: {
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#B03060',
+    padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 10,
+  },
+  receiptButtonText: { color: '#B03060', fontWeight: '700', fontSize: 14 },
 });
